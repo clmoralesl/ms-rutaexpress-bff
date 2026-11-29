@@ -89,4 +89,43 @@ class NotificacionesBffControllerTest {
                         .content(cuerpo))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @DisplayName("GET /api/bff/notificaciones/tickets-picking/{codigo}/pdf sin autenticacion retorna 401")
+    void ticketPickingPdfSinAutenticacionRetorna401() throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/tickets-picking/RTX-12345/pdf"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /api/bff/notificaciones/tickets-picking/{codigo}/pdf con ROLE_CLIENTE retorna 403 Forbidden")
+    void ticketPickingPdfClienteRetorna403() throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/tickets-picking/RTX-12345/pdf")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENTE"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /api/bff/notificaciones/tickets-picking/{codigo}/pdf con ROLE_OPERADOR retorna 200 OK y PDF")
+    void ticketPickingPdfOperadorRetornaOk() throws Exception {
+        byte[] pdfMock = "%PDF-1.4 ticket mock".getBytes();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+
+        when(proxyService.reenviar(any(), eq("/api/notificaciones/tickets-picking/RTX-12345/pdf"), any(), any(), any(), eq("ms-rutaexpress-notificaciones")))
+                .thenReturn(ResponseEntity.ok().headers(headers).body(pdfMock));
+
+        mockMvc.perform(get("/api/bff/notificaciones/tickets-picking/RTX-12345/pdf")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+    }
+
+    @Test
+    @DisplayName("GET /api/bff/notificaciones/tickets-picking/{codigo}/pdf con codigo invalido retorna 400 Bad Request")
+    void ticketPickingPdfCodigoInvalidoRetorna400() throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/tickets-picking/codigo!invalido$/pdf")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -82,4 +82,26 @@ public class NotificacionesBffController {
                 SERVICIO_NOTIFICACIONES
         );
     }
+
+    @GetMapping("/tickets-picking/{codigoSeguimiento}/pdf")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DESPACHADOR', 'OPERADOR')")
+    public ResponseEntity<Object> obtenerTicketPickingPdf(
+            @PathVariable String codigoSeguimiento,
+            HttpServletRequest request,
+            JwtAuthenticationToken authentication) {
+
+        if (codigoSeguimiento == null || !codigoSeguimiento.matches("^[A-Za-z0-9-]{1,50}$")) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        String rutaDestino = "/api/notificaciones/tickets-picking/" + codigoSeguimiento + "/pdf";
+        return bffProxyService.reenviar(
+                notificacionesUrl,
+                rutaDestino,
+                request,
+                authentication,
+                null,
+                SERVICIO_NOTIFICACIONES
+        );
+    }
 }
