@@ -33,6 +33,11 @@ public class SecurityConfig {
                 .requestMatchers("/api/administrador/**").hasRole("ADMIN")
                 .requestMatchers("/api/despachador/**").hasAnyRole("ADMIN", "DESPACHADOR")
                 .requestMatchers("/api/cliente/**").hasAnyRole("ADMIN", "CLIENTE")
+                // Tickets de picking (issue #93)
+                .requestMatchers(HttpMethod.GET,  "/api/bff/envios/tickets-picking").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
+                .requestMatchers(HttpMethod.POST, "/api/bff/envios/tickets-picking/*/preparacion").hasAnyRole("ADMIN", "DESPACHADOR")
+                .requestMatchers(HttpMethod.POST, "/api/bff/envios/tickets-picking/*/regeneracion").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
+                .requestMatchers(HttpMethod.GET,  "/api/bff/notificaciones/tickets-picking/*/pdf").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
                 // Envios (issue #69); la aceptacion (issue #88) va antes del denyAll
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/*/aceptacion").hasAnyRole("ADMIN", "DESPACHADOR")
                 .requestMatchers(HttpMethod.PUT,  "/api/bff/envios/*/estado").hasAnyRole("ADMIN", "DESPACHADOR")

@@ -197,7 +197,9 @@ public class EnviosBffController {
                 || ruta.matches("/\\d+/estado")
                 || ruta.matches("/\\d+/etiqueta")
                 || ruta.matches("/\\d+/aceptacion")
-                || ruta.equals("/geografia/regiones");
+                || ruta.equals("/geografia/regiones")
+                || ruta.equals("/tickets-picking")
+                || ruta.matches("/tickets-picking/\\d+/(preparacion|regeneracion)");
     }
 
     private URI construirUrlDestino(
@@ -213,6 +215,9 @@ public class EnviosBffController {
         agregarParametroSiExiste(builder, request, "estado");
         agregarParametroSiExiste(builder, request, "fechaDesde");
         agregarParametroSiExiste(builder, request, "fechaHasta");
+        agregarParametroSiExiste(builder, request, "zona");
+        agregarParametroSiExiste(builder, request, "pagina");
+        agregarParametroSiExiste(builder, request, "tamano");
 
         return builder
                 .build()

@@ -398,4 +398,79 @@ class EnviosBffControllerTest {
         assertEquals("ana@empresa.cl", llamadas.get(2).getHeaders().getFirst("X-Usuario-Email"));
         assertNull(llamadas.get(3).getHeaders().getFirst("X-Usuario-Email"));
     }
+
+    @Test
+    @DisplayName("GET /api/bff/envios/tickets-picking con ROLE_CLIENTE retorna 403 Forbidden")
+    void ticketsPickingClienteRetorna403() throws Exception {
+        mockMvc.perform(get("/api/bff/envios/tickets-picking")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-c"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CLIENTE"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /api/bff/envios/tickets-picking con ROLE_OPERADOR reenvia filtros zona, pagina, tamano, estado")
+    void ticketsPickingOperadorReenviaFiltros() throws Exception {
+        when(restTemplate.exchange(any(URI.class), eq(HttpMethod.GET), any(HttpEntity.class), eq(byte[].class)))
+                .thenReturn(ResponseEntity.ok("{\"contenido\":[]}".getBytes()));
+
+        mockMvc.perform(get("/api/bff/envios/tickets-picking")
+                        .param("zona", "ZONA-SUR")
+                        .param("estado", "PENDIENTE")
+                        .param("pagina", "1")
+                        .param("tamano", "20")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-op"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<URI> uriCaptor = ArgumentCaptor.forClass(URI.class);
+        verify(restTemplate).exchange(uriCaptor.capture(), eq(HttpMethod.GET), any(HttpEntity.class), eq(byte[].class));
+
+        String uriString = uriCaptor.getValue().toString();
+        assertTrue(uriString.contains("/api/envios/tickets-picking"));
+        assertTrue(uriString.contains("zona=ZONA-SUR"));
+        assertTrue(uriString.contains("estado=PENDIENTE"));
+        assertTrue(uriString.contains("pagina=1"));
+        assertTrue(uriString.contains("tamano=20"));
+    }
+
+    @Test
+    @DisplayName("POST /api/bff/envios/tickets-picking/{id}/preparacion requiere ADMIN o DESPACHADOR")
+    void ticketsPickingPreparacionRoles() throws Exception {
+        // OPERADOR es rechazado (403)
+        mockMvc.perform(post("/api/bff/envios/tickets-picking/15/preparacion")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-op"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                .andExpect(status().isForbidden());
+
+        // DESPACHADOR es aceptado (200)
+        when(restTemplate.exchange(any(URI.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(byte[].class)))
+                .thenReturn(ResponseEntity.ok("{\"id\":15}".getBytes()));
+
+        mockMvc.perform(post("/api/bff/envios/tickets-picking/15/preparacion")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-desp"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DESPACHADOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST /api/bff/envios/tickets-picking/{id}/regeneracion permite OPERADOR")
+    void ticketsPickingRegeneracionPermiteOperador() throws Exception {
+        when(restTemplate.exchange(any(URI.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(byte[].class)))
+                .thenReturn(ResponseEntity.ok("{\"id\":15}".getBytes()));
+
+        mockMvc.perform(post("/api/bff/envios/tickets-picking/15/regeneracion")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-op"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Ruta invalida bajo tickets-picking es denegada con 403 Forbidden por SecurityConfig")
+    void ticketsPickingSubrutaInvalidaRetorna403() throws Exception {
+        mockMvc.perform(post("/api/bff/envios/tickets-picking/15/accion-no-permitida")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-admin"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isForbidden());
+    }
 }
