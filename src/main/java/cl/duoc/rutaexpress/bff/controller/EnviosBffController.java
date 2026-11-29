@@ -197,6 +197,7 @@ public class EnviosBffController {
                 || ruta.matches("/\\d+/estado")
                 || ruta.matches("/\\d+/etiqueta")
                 || ruta.matches("/\\d+/aceptacion")
+                || ruta.matches("/\\d+/cancelacion")
                 || ruta.equals("/geografia/regiones")
                 || ruta.equals("/tickets-picking")
                 || ruta.matches("/tickets-picking/\\d+/(preparacion|regeneracion)");

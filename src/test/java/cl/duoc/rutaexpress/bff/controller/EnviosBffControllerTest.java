@@ -360,6 +360,66 @@ class EnviosBffControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/bff/envios/5/cancelacion permitido para ROLE_ADMIN y ROLE_DESPACHADOR")
+    void cancelacionPermitidaParaAdminYDespachador() throws Exception {
+        byte[] respuestaEnvio = "{\"id\":5,\"estado\":\"CANCELADO\"}".getBytes();
+        when(restTemplate.exchange(any(URI.class), eq(HttpMethod.POST), any(HttpEntity.class), eq(byte[].class)))
+                .thenReturn(ResponseEntity.ok(respuestaEnvio));
+
+        for (String rol : List.of("ADMIN", "DESPACHADOR")) {
+            mockMvc.perform(post("/api/bff/envios/5/cancelacion")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"motivo\":\"CLIENTE_DESISTE\"}")
+                            .with(jwt().jwt(builder -> builder
+                                    .claim("oid", "00000000-0000-0000-0000-operador0001")
+                                    .claim("upn", "operador@empresa.cl")
+                            ).authorities(new SimpleGrantedAuthority("ROLE_" + rol))))
+                    .andExpect(status().isOk());
+        }
+
+        ArgumentCaptor<URI> uriCaptor = ArgumentCaptor.forClass(URI.class);
+        verify(restTemplate, times(2)).exchange(uriCaptor.capture(), eq(HttpMethod.POST), any(HttpEntity.class), eq(byte[].class));
+        for (URI uri : uriCaptor.getAllValues()) {
+            assertTrue(uri.getPath().endsWith("/api/envios/5/cancelacion"));
+        }
+    }
+
+    @Test
+    @DisplayName("POST /api/bff/envios/5/cancelacion denegado para roles distintos de ADMIN y DESPACHADOR")
+    void cancelacionDenegadaParaOtrosRoles() throws Exception {
+        for (String rol : List.of("CLIENTE", "OPERADOR", "AUDITOR")) {
+            mockMvc.perform(post("/api/bff/envios/5/cancelacion")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"motivo\":\"CLIENTE_DESISTE\"}")
+                            .with(jwt().jwt(builder -> builder
+                                    .claim("oid", "00000000-0000-0000-0000-usuario00001")
+                            ).authorities(new SimpleGrantedAuthority("ROLE_" + rol))))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(restTemplate);
+    }
+
+    @Test
+    @DisplayName("PUT y GET /api/bff/envios/5/cancelacion denegados con 403 Forbidden para ROLE_ADMIN")
+    void cancelacionConOtroMetodoDenegada() throws Exception {
+        mockMvc.perform(put("/api/bff/envios/5/cancelacion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"CLIENTE_DESISTE\"}")
+                        .with(jwt().jwt(builder -> builder
+                                .claim("oid", "00000000-0000-0000-0000-admin0000001")
+                        ).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/bff/envios/5/cancelacion")
+                        .with(jwt().jwt(builder -> builder
+                                .claim("oid", "00000000-0000-0000-0000-admin0000001")
+                        ).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(restTemplate);
+    }
+
+    @Test
     @DisplayName("Cabecera X-Usuario-Email solo se propaga desde upn valido sin #EXT# (D10, R1)")
     void correoSoloDesdeUpn() throws Exception {
         when(restTemplate.exchange(any(URI.class), eq(HttpMethod.GET), any(HttpEntity.class), eq(byte[].class)))
