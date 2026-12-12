@@ -5,6 +5,9 @@ import cl.duoc.rutaexpress.bff.config.SecurityConfig;
 import cl.duoc.rutaexpress.bff.service.BffProxyService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -18,7 +21,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import java.util.stream.Stream;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,22 +44,121 @@ class NotificacionesBffControllerTest {
     @MockBean
     private JwtDecoder jwtDecoder;
 
-    @Test
-    @DisplayName("GET /api/bff/notificaciones/etiquetas/{codigo}/pdf autenticado retorna 200 OK y PDF")
-    void obtenerPdfAutenticadoRetornaOk() throws Exception {
-        byte[] pdfMock = "%PDF-1.4 mock".getBytes();
+    private static final String CODIGO = "RTX-2026-ABC123";
+    private static final String SERVICIO = "ms-rutaexpress-notificaciones";
+
+    private void simularPdf(String ruta) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
-        headers.set(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"etiqueta-RT-TEST-01.pdf\"");
+        when(proxyService.reenviar(any(), eq(ruta), any(), any(), any(), eq(SERVICIO)))
+                .thenReturn(ResponseEntity.ok().headers(headers).body("%PDF-1.4 mock".getBytes()));
+    }
 
-        when(proxyService.reenviar(any(), eq("/api/notificaciones/etiquetas/RT-TEST-01/pdf"), any(), any(), any(), eq("ms-rutaexpress-notificaciones")))
-                .thenReturn(ResponseEntity.ok().headers(headers).body(pdfMock));
+    static Stream<String> codigosInvalidos() {
+        return Stream.of("RTX_2026_ABC", "RTX.2026", "A".repeat(51));
+    }
 
-        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/RT-TEST-01/pdf")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_CLIENTE", "ROLE_AUDITOR", "ROLE_USER"})
+    @DisplayName("GET etiquetas/{codigo}/pdf sin rol de personal retorna 403 y no llama a notificaciones")
+    void etiquetaPdfSinRolDePersonalRetorna403(String rol) throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/pdf", CODIGO)
+                        .with(jwt().authorities(new SimpleGrantedAuthority(rol))))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(proxyService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_CLIENTE", "ROLE_AUDITOR", "ROLE_USER"})
+    @DisplayName("GET etiquetas/{codigo}/estado sin rol de personal retorna 403 y no llama a notificaciones")
+    void etiquetaEstadoSinRolDePersonalRetorna403(String rol) throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/estado", CODIGO)
+                        .with(jwt().authorities(new SimpleGrantedAuthority(rol))))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(proxyService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_DESPACHADOR", "ROLE_OPERADOR"})
+    @DisplayName("GET etiquetas/{codigo}/pdf con rol de personal retorna 200 y PDF")
+    void etiquetaPdfPersonalRetorna200(String rol) throws Exception {
+        simularPdf("/api/notificaciones/etiquetas/" + CODIGO + "/pdf");
+        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/pdf", CODIGO)
+                        .with(jwt().authorities(new SimpleGrantedAuthority(rol))))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
-                .andExpect(header().string("Content-Disposition", "inline; filename=\"etiqueta-RT-TEST-01.pdf\""));
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_DESPACHADOR", "ROLE_OPERADOR"})
+    @DisplayName("GET etiquetas/{codigo}/estado con rol de personal retorna 200")
+    void etiquetaEstadoPersonalRetorna200(String rol) throws Exception {
+        when(proxyService.reenviar(any(), eq("/api/notificaciones/etiquetas/" + CODIGO + "/estado"),
+                any(), any(), any(), eq(SERVICIO)))
+                .thenReturn(ResponseEntity.ok().body("{\"disponible\":true}"));
+        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/estado", CODIGO)
+                        .with(jwt().authorities(new SimpleGrantedAuthority(rol))))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @MethodSource("codigosInvalidos")
+    @DisplayName("Codigo fuera del patron en pdf y estado retorna 400 sin llamar a notificaciones")
+    void etiquetaCodigoInvalidoRetorna400(String codigo) throws Exception {
+        for (String sufijo : new String[] {"pdf", "estado"}) {
+            mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/" + sufijo, codigo)
+                            .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(proxyService);
+    }
+
+    @Test
+    @DisplayName("Codigo de 50 caracteres (limite del patron) se reenvia a notificaciones")
+    void etiquetaCodigoDeCincuentaCaracteresSeReenvia() throws Exception {
+        String codigo = "A".repeat(50);
+        simularPdf("/api/notificaciones/etiquetas/" + codigo + "/pdf");
+        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/pdf", codigo)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERADOR"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST etiquetas/generar con ROLE_DESPACHADOR se reenvia (alineado con puedeSolicitarEtiqueta)")
+    void generarEtiquetaDespachadorRetornaOk() throws Exception {
+        when(proxyService.reenviar(any(), eq("/api/notificaciones/etiquetas/generar"), any(), any(), any(), eq(SERVICIO)))
+                .thenReturn(ResponseEntity.ok().body("OK".getBytes()));
+        mockMvc.perform(post("/api/bff/notificaciones/etiquetas/generar")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_DESPACHADOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigoSeguimiento\":\"RTX-2026-ABC123\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("POST etiquetas/generar con ROLE_AUDITOR retorna 403 sin llamar a notificaciones")
+    void generarEtiquetaAuditorRetorna403() throws Exception {
+        mockMvc.perform(post("/api/bff/notificaciones/etiquetas/generar")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AUDITOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigoSeguimiento\":\"RTX-2026-ABC123\"}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(proxyService);
+    }
+
+    @Test
+    @DisplayName("Ruta no declarada bajo /api/bff/notificaciones queda denegada por defecto")
+    void rutaNoDeclaradaDeNotificacionesRetorna403() throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/estadisticas")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET etiquetas/{codigo}/estado sin token retorna 401")
+    void etiquetaEstadoSinTokenRetorna401() throws Exception {
+        mockMvc.perform(get("/api/bff/notificaciones/etiquetas/{c}/estado", CODIGO))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
