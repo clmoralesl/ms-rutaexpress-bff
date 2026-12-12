@@ -17,7 +17,7 @@ public class RestTemplateConfig {
     @Primary
     public RestTemplate restTemplate(
             @Value("${rutaexpress.envios.connect-timeout:3000}") int connectTimeout,
-            @Value("${rutaexpress.envios.read-timeout:5000}") int readTimeout) {
+            @Value("${rutaexpress.envios.read-timeout:15000}") int readTimeout) {
         return crearRestTemplate(connectTimeout, readTimeout);
     }
 
