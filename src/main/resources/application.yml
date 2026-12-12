@@ -56,3 +56,7 @@ rutaexpress:
     url: ${RUTAEXPRESS_MENSAJERIA_URL:http://localhost:8087}
     connect-timeout: ${RUTAEXPRESS_MENSAJERIA_CONNECT_TIMEOUT:3000}
     read-timeout: ${RUTAEXPRESS_MENSAJERIA_READ_TIMEOUT:5000}
+  mensajeria-kafka:
+    url: ${RUTAEXPRESS_MENSAJERIA_KAFKA_URL:http://localhost:8089}
+    connect-timeout: ${RUTAEXPRESS_MENSAJERIA_KAFKA_CONNECT_TIMEOUT:3000}
+    read-timeout: ${RUTAEXPRESS_MENSAJERIA_KAFKA_READ_TIMEOUT:25000}

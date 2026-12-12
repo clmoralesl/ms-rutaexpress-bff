@@ -4,7 +4,10 @@ import cl.duoc.rutaexpress.bff.dto.ErrorRespuestaBff;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.*;
+import org.springframework.lang.Nullable;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
@@ -19,10 +22,23 @@ public class BffProxyService {
 
     private static final Logger log = LoggerFactory.getLogger(BffProxyService.class);
 
+    private static final String SERVICIO_MENSAJERIA_KAFKA = "ms-rutaexpress-mensajeria-kafka";
+
     private final RestTemplate restTemplate;
+    private final RestTemplate restTemplateMensajeriaKafka;
 
     public BffProxyService(RestTemplate restTemplate) {
+        this(restTemplate, restTemplate);
+    }
+
+    @Autowired
+    public BffProxyService(
+            RestTemplate restTemplate,
+            @Nullable @Qualifier("restTemplateMensajeriaKafka") RestTemplate restTemplateMensajeriaKafka) {
         this.restTemplate = restTemplate;
+        this.restTemplateMensajeriaKafka = restTemplateMensajeriaKafka != null
+                ? restTemplateMensajeriaKafka
+                : restTemplate;
     }
 
     public ResponseEntity<Object> reenviar(
@@ -88,7 +104,10 @@ public class BffProxyService {
 
         try {
             HttpMethod metodo = HttpMethod.valueOf(request.getMethod());
-            ResponseEntity<byte[]> respuesta = restTemplate.exchange(
+            RestTemplate cliente = SERVICIO_MENSAJERIA_KAFKA.equals(nombreServicio)
+                    ? restTemplateMensajeriaKafka
+                    : restTemplate;
+            ResponseEntity<byte[]> respuesta = cliente.exchange(
                     uriDestino,
                     metodo,
                     entidad,
