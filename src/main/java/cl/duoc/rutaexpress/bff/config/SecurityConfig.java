@@ -38,6 +38,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/tickets-picking/*/preparacion").hasAnyRole("ADMIN", "DESPACHADOR")
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/tickets-picking/*/regeneracion").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
                 .requestMatchers(HttpMethod.GET,  "/api/bff/notificaciones/tickets-picking/*/pdf").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
+                // Etiquetas termicas (issue #134): solo personal; el resto de notificaciones se deniega
+                .requestMatchers(HttpMethod.GET,  "/api/bff/notificaciones/etiquetas/*/pdf",
+                        "/api/bff/notificaciones/etiquetas/*/estado").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
+                .requestMatchers(HttpMethod.POST, "/api/bff/notificaciones/etiquetas/generar").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
+                .requestMatchers("/api/bff/notificaciones/**").denyAll()
                 // Envios (issue #69); la aceptacion (issue #88) va antes del denyAll
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/*/aceptacion").hasAnyRole("ADMIN", "DESPACHADOR")
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/*/cancelacion").hasAnyRole("ADMIN", "DESPACHADOR")

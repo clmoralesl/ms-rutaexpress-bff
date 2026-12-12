@@ -13,11 +13,18 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.regex.Pattern;
+
 @RestController
 @RequestMapping("/api/bff/notificaciones")
 public class NotificacionesBffController {
 
     private static final String SERVICIO_NOTIFICACIONES = "ms-rutaexpress-notificaciones";
+    private static final Pattern PATRON_CODIGO = Pattern.compile("^[A-Za-z0-9-]{1,50}$");
+
+    private static boolean codigoValido(String codigo) {
+        return codigo != null && PATRON_CODIGO.matcher(codigo).matches();
+    }
 
     private final BffProxyService bffProxyService;
     private final String notificacionesUrl;
@@ -30,11 +37,15 @@ public class NotificacionesBffController {
     }
 
     @GetMapping("/etiquetas/{codigoSeguimiento}/pdf")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DESPACHADOR', 'OPERADOR')")
     public ResponseEntity<Object> obtenerEtiquetaPdf(
             @PathVariable String codigoSeguimiento,
             HttpServletRequest request,
             JwtAuthenticationToken authentication) {
+
+        if (!codigoValido(codigoSeguimiento)) {
+            return ResponseEntity.badRequest().build();
+        }
 
         String rutaDestino = "/api/notificaciones/etiquetas/" + codigoSeguimiento + "/pdf";
         return bffProxyService.reenviar(
@@ -48,11 +59,15 @@ public class NotificacionesBffController {
     }
 
     @GetMapping("/etiquetas/{codigoSeguimiento}/estado")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DESPACHADOR', 'OPERADOR')")
     public ResponseEntity<Object> obtenerEstadoEtiqueta(
             @PathVariable String codigoSeguimiento,
             HttpServletRequest request,
             JwtAuthenticationToken authentication) {
+
+        if (!codigoValido(codigoSeguimiento)) {
+            return ResponseEntity.badRequest().build();
+        }
 
         String rutaDestino = "/api/notificaciones/etiquetas/" + codigoSeguimiento + "/estado";
         return bffProxyService.reenviar(
@@ -66,7 +81,7 @@ public class NotificacionesBffController {
     }
 
     @PostMapping("/etiquetas/generar")
-    @PreAuthorize("hasAnyAuthority('ROLE_OPERADOR', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DESPACHADOR', 'OPERADOR')")
     public ResponseEntity<Object> generarEtiquetaManual(
             HttpServletRequest request,
             JwtAuthenticationToken authentication,
@@ -90,7 +105,7 @@ public class NotificacionesBffController {
             HttpServletRequest request,
             JwtAuthenticationToken authentication) {
 
-        if (codigoSeguimiento == null || !codigoSeguimiento.matches("^[A-Za-z0-9-]{1,50}$")) {
+        if (!codigoValido(codigoSeguimiento)) {
             return ResponseEntity.badRequest().build();
         }
 
