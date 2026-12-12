@@ -35,7 +35,8 @@ rutaexpress:
   envios:
     url: ${RUTAEXPRESS_ENVIOS_URL:http://localhost:8081}
     connect-timeout: ${RUTAEXPRESS_ENVIOS_CONNECT_TIMEOUT:3000}
-    read-timeout: ${RUTAEXPRESS_ENVIOS_READ_TIMEOUT:5000}
+    # 15 s (issue #140): cubre la primera consulta tras arranque y la creacion de envios; menor que los 30 s de API Gateway
+    read-timeout: ${RUTAEXPRESS_ENVIOS_READ_TIMEOUT:15000}
   catalogo:
     url: ${RUTAEXPRESS_CATALOGO_URL:http://localhost:8082}
     connect-timeout: ${RUTAEXPRESS_CATALOGO_CONNECT_TIMEOUT:3000}
