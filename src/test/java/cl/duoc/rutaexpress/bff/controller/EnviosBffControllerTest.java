@@ -533,4 +533,26 @@ class EnviosBffControllerTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @DisplayName("GET /api/bff/envios/avisos: solo CLIENTE, con reenvio del cursor (issue #152)")
+    void avisosSoloParaClienteYReenviaCursor() throws Exception {
+        when(restTemplate.exchange(any(URI.class), eq(HttpMethod.GET), any(HttpEntity.class), eq(byte[].class)))
+                .thenReturn(ResponseEntity.ok("{}".getBytes()));
+
+        mockMvc.perform(get("/api/bff/envios/avisos")).andExpect(status().isUnauthorized());
+        for (String rol : List.of("ADMIN", "DESPACHADOR", "OPERADOR", "AUDITOR")) {
+            mockMvc.perform(get("/api/bff/envios/avisos").with(jwt().jwt(b -> b.claim("oid", "oid-1"))
+                            .authorities(new SimpleGrantedAuthority("ROLE_" + rol))))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(restTemplate);
+
+        mockMvc.perform(get("/api/bff/envios/avisos").param("cursor", "0a1b2c3d-7")
+                        .with(jwt().jwt(b -> b.claim("oid", "oid-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CLIENTE"))))
+                .andExpect(status().isOk());
+        verify(restTemplate).exchange(eq(URI.create("http://localhost:8081/api/envios/avisos?cursor=0a1b2c3d-7")),
+                eq(HttpMethod.GET), any(HttpEntity.class), eq(byte[].class));
+    }
 }

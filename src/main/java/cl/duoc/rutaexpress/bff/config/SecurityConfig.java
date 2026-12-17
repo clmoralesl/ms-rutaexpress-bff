@@ -48,6 +48,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/*/cancelacion").hasAnyRole("ADMIN", "DESPACHADOR")
                 .requestMatchers(HttpMethod.PUT,  "/api/bff/envios/*/estado").hasAnyRole("ADMIN", "DESPACHADOR")
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios/*/etiqueta").hasAnyRole("ADMIN", "DESPACHADOR", "OPERADOR")
+                // Avisos (issue #152): va antes de GET /api/bff/envios/*, que admitiria otros roles
+                .requestMatchers(HttpMethod.GET,  "/api/bff/envios/avisos").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.GET,  "/api/bff/envios", "/api/bff/envios/", "/api/bff/envios/*",
                                                    "/api/bff/envios/geografia/regiones").hasAnyRole("ADMIN", "DESPACHADOR", "CLIENTE", "OPERADOR")
                 .requestMatchers(HttpMethod.POST, "/api/bff/envios", "/api/bff/envios/").hasAnyRole("ADMIN", "DESPACHADOR", "CLIENTE")

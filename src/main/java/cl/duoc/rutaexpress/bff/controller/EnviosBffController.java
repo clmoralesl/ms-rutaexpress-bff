@@ -199,6 +199,7 @@ public class EnviosBffController {
                 || ruta.matches("/\\d+/aceptacion")
                 || ruta.matches("/\\d+/cancelacion")
                 || ruta.equals("/geografia/regiones")
+                || ruta.equals("/avisos")
                 || ruta.equals("/tickets-picking")
                 || ruta.matches("/tickets-picking/\\d+/(preparacion|regeneracion)");
     }
@@ -219,6 +220,7 @@ public class EnviosBffController {
         agregarParametroSiExiste(builder, request, "zona");
         agregarParametroSiExiste(builder, request, "pagina");
         agregarParametroSiExiste(builder, request, "tamano");
+        agregarParametroSiExiste(builder, request, "cursor");
 
         return builder
                 .build()
